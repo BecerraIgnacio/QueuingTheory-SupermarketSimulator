@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermercado: Teoría de Colas</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="game-container">
+        <header>
+            <h1>SuperMart Tycoon</h1>
+            <div class="stats-bar">
+                <div class="stat-box">
+                    <span class="label">Dinero:</span>
+                    <span id="money-display" class="value">$1000</span>
+                    <span id="income-flow" class="sub-stat">(+$0/s)</span>
+                </div>
+                <div class="stat-box">
+                    <span class="label">Popularidad:</span>
+                    <span id="popularity-display" class="value">100%</span>
+                </div>
+            </div>
+            <div class="sim-controls">
+                <button id="btn-play" class="control-btn">▶</button>
+                <button id="btn-pause" class="control-btn">⏸</button>
+                <button id="btn-speed" class="control-btn">⚡ x1</button>
+                <button id="btn-reset" class="control-btn" title="Reiniciar">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                    </svg>
+                </button>
+                <button id="btn-help" class="control-btn" title="Reglas">❓</button>
+                <button id="btn-projection" class="control-btn" title="Proyección"
+                    style="background: var(--accent);">🔮</button>
+            </div>
+            <div id="theory-dashboard">
+                <div class="theory-item">
+                    <span class="symbol">λ</span>
+                    <span class="desc">Llegada (cli/min)</span>
+                    <span id="val-lambda" class="t-val">0</span>
+                </div>
+                <div class="theory-item">
+                    <span class="symbol">μ</span>
+                    <span class="desc">Servicio (cli/min)</span>
+                    <span id="val-mu" class="t-val">0</span>
+                </div>
+                <div class="theory-item">
+                    <span class="symbol">ρ</span>
+                    <span class="desc">Ocupación (%)</span>
+                    <span id="val-rho" class="t-val">0%</span>
+                </div>
+                <div class="theory-item">
+                    <span class="symbol">M</span>
+                    <span class="desc">Cuota Mercado</span>
+                    <span id="val-share" class="t-val">0%</span>
+                </div>
+                <div class="theory-item">
+                    <span class="symbol">L</span>
+                    <span class="desc">Clientes en Sist.</span>
+                    <span id="val-l" class="t-val">0</span>
+                </div>
+                <div class="theory-item">
+                    <span class="symbol">W</span>
+                    <span class="desc">Tiempo Esp. (s)</span>
+                    <span id="val-w" class="t-val">0</span>
+                </div>
+            </div>
+        </header>
+
+        <div id="main-layout">
+            <aside id="charts-sidebar">
+                <h3>Estadísticas en Tiempo Real</h3>
+                <div class="chart-container">
+                    <canvas id="flowChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="balanceChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="populationChart"></canvas>
+                </div>
+            </aside>
+
+            <div id="right-column">
+                <main id="cashier-zone">
+                    <!-- Cashiers added here -->
+                </main>
+
+                <div id="controls-area">
+                    <div class="control-panel">
+                        <h2>Gestión de Cajas <span id="mgmt-efficiency"
+                                style="font-size: 0.8em; color: var(--warning); margin-left: 10px;">(Efic: 100%)</span>
+                        </h2>
+                        <div class="buttons">
+                            <button id="btn-add-cashier" class="btn success">
+                                Abrir Caja (-$4/s | $50 Costo)
+                            </button>
+                            <button id="btn-remove-cashier" class="btn danger">
+                                Cerrar Caja
+                            </button>
+                        </div>
+                        <p class="hint">Balancea el costo de las cajas con la paciencia de los clientes.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <div id="projection-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2>🔮 Proyección Teórica (Estado Estacionario)</h2>
+            <p>Basado en el modelo <strong>M/M/s</strong> con tus parámetros actuales:</p>
+
+            <div class="projection-grid">
+                <div class="proj-col">
+                    <h3>Teórico (Infinito)</h3>
+                    <p>Clientes en Sistema (L): <span id="proj-theo-l">0</span></p>
+                    <p>Tiempo en Sistema (W): <span id="proj-theo-w">0</span>s</p>
+                    <p>Utilización (ρ): <span id="proj-theo-rho">0</span>%</p>
+                    <p class="stability-msg" id="stability-msg"></p>
+                    <div id="proj-financials"
+                        style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px;"></div>
+                </div>
+            </div>
+            <div class="formula-box">
+                <small>Nota: Si ρ ≥ 100%, el sistema es inestable y la cola crecerá infinitamente.</small>
+            </div>
+        </div>
+    </div>
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2>
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"
+                    style="margin-bottom: -5px;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                Reglas de SuperMart Tycoon
+            </h2>
+            <div class="rules-content">
+                <p><strong>Objetivo:</strong> Maximizar ganancias manteniendo alta la Popularidad.</p>
+                <hr>
+                <h3>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#4CAF50" stroke-width="2"
+                        style="margin-bottom: -3px;">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                    </svg>
+                    Economía
+                </h3>
+                <ul>
+                    <li><strong>Ingresos:</strong> +$35 por cada cliente atendido felizmente.</li>
+                    <li><strong>Costos Operativos:</strong> Cada caja abierta cuesta <strong>$4/seg</strong> en
+                        salarios.</li>
+                    <li><strong>Costo de Contratación:</strong> Abrir una caja nueva cuesta <strong>$50</strong>.</li>
+                    <li><strong>Multas:</strong> Clientes enojados reducen tu reputación (Popularidad).</li>
+                </ul>
+                <h3>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#2196F3" stroke-width="2"
+                        style="margin-bottom: -3px;">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    Popularidad y Demanda
+                </h3>
+                <ul>
+                    <li><strong>Popularidad (100%):</strong> Determina cuántos clientes llegan.</li>
+                    <li><strong>Cliente Feliz:</strong> +1% Popularidad.</li>
+                    <li><strong>Cliente Enojado (Abandona):</strong> -10% Popularidad.</li>
+                    <li><strong>Cerrar Caja con Cola:</strong> -5% Popularidad por cliente echado.</li>
+                </ul>
+                <h3>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#FF9800" stroke-width="2"
+                        style="margin-bottom: -3px;">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                    </svg>
+                    Eficiencia de Gestión
+                </h3>
+                <ul>
+                    <li><strong>Sobrecarga de Gestión:</strong> Si tienes más de 2 cajas, la eficiencia global cae un
+                        <strong>5%</strong> por cada caja extra.
+                    </li>
+                    <li><strong>Utilización (ρ):</strong> Mantén este valor en verde (40-90%). Si está rojo, faltan
+                        cajas. Si está naranja, sobran.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div id="game-over-modal" class="modal">
+        <div class="modal-content" style="text-align: center; border-color: var(--danger);">
+            <h2 style="color: var(--danger);">💸 BANCARROTA</h2>
+            <p style="font-size: 1.2rem;">Te has quedado sin dinero.</p>
+            <div style="margin: 20px 0; font-size: 1.5rem;">
+                Tiempo Sobrevivido: <span id="survived-time" style="color: white; font-weight: bold;">0m 0s</span>
+            </div>
+            <button class="btn primary" onclick="game.resetGame()" style="font-size: 1.2rem; padding: 15px 40px;">
+                🔄 Intentar de Nuevo
+            </button>
+        </div>
+    </div>
+    <!-- Location Selection Modal -->
+    <div id="location-modal" class="modal" style="display: flex;">
+        <div class="modal-content" style="text-align: center;">
+            <h2>📍 Selecciona una Ubicación</h2>
+            <p>Elige dónde establecer tu supermercado. Esto determina el tráfico de clientes potencial.</p>
+            <div class="location-options">
+                <div class="loc-card" onclick="selectLocation('rural')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                            stroke-width="2" style="margin-bottom: -5px;">
+                            <path d="M12 3L4 15h3v7h10v-7h3L12 3z" />
+                        </svg>
+                        Rural
+                    </h3>
+                    <p>Población: Baja</p>
+                    <p>Tráfico: ~5 clientes/min</p>
+                    <p>Alquiler: Bajo</p>
+                </div>
+                <div class="loc-card" onclick="selectLocation('suburb')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                            stroke-width="2" style="margin-bottom: -5px;">
+                            <path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10z" />
+                        </svg>
+                        Suburbio
+                    </h3>
+                    <p>Población: Media</p>
+                    <p>Tráfico: ~15 clientes/min</p>
+                    <p>Alquiler: Medio</p>
+                </div>
+                <div class="loc-card" onclick="selectLocation('downtown')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                            stroke-width="2" style="margin-bottom: -5px;">
+                            <path d="M6 3v18M18 3v18M6 8h12M6 16h12M9 3v18M15 3v18M2 21h20" />
+                        </svg>
+                        Centro
+                    </h3>
+                    <p>Población: Alta</p>
+                    <p>Tráfico: ~40 clientes/min</p>
+                    <p>Alquiler: Alto</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+
+</html>
